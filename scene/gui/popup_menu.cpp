@@ -191,11 +191,23 @@ bool PopupMenu::is_system_menu() const {
 }
 
 void PopupMenu::set_system_menu(NativeMenu::SystemMenus p_system_menu_id) {
+	if (system_menu_id == p_system_menu_id && (system_menu_id == NativeMenu::INVALID_MENU_ID || system_menu.is_valid())) {
+		return;
+	}
+
+	// Remove the old submenu from the menu bar before releasing its RID.
+	MenuBar *menu_bar = Object::cast_to<MenuBar>(get_parent());
+	const bool in_global_menu = menu_bar && !menu_bar->global_menu_tag.is_empty();
+	if (in_global_menu) {
+		menu_bar->unbind_global_menu(this);
+	}
 	if (is_inside_tree() && system_menu_id != NativeMenu::INVALID_MENU_ID) {
 		unbind_global_menu();
 	}
 	system_menu_id = p_system_menu_id;
-	if (is_inside_tree() && system_menu_id != NativeMenu::INVALID_MENU_ID) {
+	if (in_global_menu) {
+		menu_bar->bind_global_menu(this);
+	} else if (is_inside_tree() && system_menu_id != NativeMenu::INVALID_MENU_ID) {
 		bind_global_menu();
 	}
 }

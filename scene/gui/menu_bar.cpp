@@ -224,7 +224,7 @@ bool MenuBar::is_native_menu() const {
 	return (NativeMenu::get_singleton()->has_feature(NativeMenu::FEATURE_GLOBAL_MENU) && prefer_native);
 }
 
-void MenuBar::bind_global_menu() {
+void MenuBar::bind_global_menu(PopupMenu *p_popup) {
 #ifdef TOOLS_ENABLED
 	if (is_part_of_edited_scene()) {
 		return;
@@ -234,19 +234,21 @@ void MenuBar::bind_global_menu() {
 		return;
 	}
 
-	if (!global_menu_tag.is_empty()) {
+	if (!p_popup && !global_menu_tag.is_empty()) {
 		return; // Already bound.
 	}
 
 	NativeMenu *nmenu = NativeMenu::get_singleton();
 	RID main_menu = nmenu->get_system_menu(NativeMenu::MAIN_MENU_ID);
 
-	global_menu_tag = "__MenuBar#" + itos(get_instance_id());
+	if (!p_popup) {
+		global_menu_tag = "__MenuBar#" + itos(get_instance_id());
+	}
 
-	int global_start_idx = -1;
+	int global_start_idx = p_popup ? _find_global_start_index() : -1;
 	int count = nmenu->get_item_count(main_menu);
 	String prev_tag;
-	if (start_index >= 0) {
+	if (global_start_idx == -1 && start_index >= 0) {
 		for (int i = 0; i < count; i++) {
 			String tag = nmenu->get_item_tag(main_menu, i).operator String().get_slicec('#', 1);
 			if (!tag.is_empty() && tag != prev_tag) {
@@ -265,9 +267,15 @@ void MenuBar::bind_global_menu() {
 
 	Vector<PopupMenu *> popups = _get_popups();
 	for (int i = 0; i < menu_cache.size(); i++) {
+		if (p_popup && popups[i] != p_popup) {
+			if (menu_cache[i].submenu_rid.is_valid()) {
+				global_start_idx++;
+			}
+			continue;
+		}
 		RID submenu_rid = popups[i]->bind_global_menu();
 		if (!popups[i]->is_system_menu()) {
-			int index = nmenu->add_submenu_item(main_menu, menu_cache[i].name, submenu_rid, global_menu_tag + "#" + itos(i), global_start_idx + i);
+			int index = nmenu->add_submenu_item(main_menu, menu_cache[i].name, submenu_rid, global_menu_tag + "#" + itos(i), global_start_idx++);
 			menu_cache.write[i].submenu_rid = submenu_rid;
 			menu_cache.write[i].sysmenu_id = NativeMenu::INVALID_MENU_ID;
 			nmenu->set_item_hidden(main_menu, index, menu_cache[i].hidden);
@@ -280,7 +288,7 @@ void MenuBar::bind_global_menu() {
 	}
 }
 
-void MenuBar::unbind_global_menu() {
+void MenuBar::unbind_global_menu(PopupMenu *p_popup) {
 	if (global_menu_tag.is_empty()) {
 		return;
 	}
@@ -290,6 +298,9 @@ void MenuBar::unbind_global_menu() {
 
 	Vector<PopupMenu *> popups = _get_popups();
 	for (int i = menu_cache.size() - 1; i >= 0; i--) {
+		if (p_popup && popups[i] != p_popup) {
+			continue;
+		}
 		if (!popups[i]->is_system_menu()) {
 			if (menu_cache[i].submenu_rid.is_valid()) {
 				int item_idx = nmenu->find_item_index_with_submenu(main_menu, menu_cache[i].submenu_rid);
@@ -303,7 +314,9 @@ void MenuBar::unbind_global_menu() {
 		menu_cache.write[i].sysmenu_id = NativeMenu::INVALID_MENU_ID;
 	}
 
-	global_menu_tag = String();
+	if (!p_popup) {
+		global_menu_tag = String();
+	}
 }
 
 void MenuBar::_notification(int p_what) {

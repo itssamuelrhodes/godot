@@ -35,6 +35,8 @@
 class MenuBar : public Control {
 	GDCLASS(MenuBar, Control);
 
+	friend class PopupMenu;
+
 	Mutex mutex;
 
 	bool switch_on_hover = true;
@@ -135,8 +137,8 @@ class MenuBar : public Control {
 
 	void _popup_changed(ObjectID p_menu);
 
-	void bind_global_menu();
-	void unbind_global_menu();
+	void bind_global_menu(PopupMenu *p_popup = nullptr);
+	void unbind_global_menu(PopupMenu *p_popup = nullptr);
 
 protected:
 	virtual void shortcut_input(const Ref<InputEvent> &p_event) override;
